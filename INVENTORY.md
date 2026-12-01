@@ -175,3 +175,14 @@ pass. No other application installation was upgraded.
 Physical devices, external hosting/identity/mail, off-host recovery and
 production acceptance remain unqualified. Local restore requires the retained
 exact application image; it does not establish recovery after host loss.
+
+## December pilot work
+
+The [pilot qualification map](docs/qualification/README.md) tracks the work
+that follows local evaluation. The older observations above apply to their
+original builds. Current work adds independently calculated synthetic
+geometry tests, an explicit clearance-bound policy, a reproducible
+physical-device fixture pack, and PDM procedures and checks for identity,
+concurrency and portable encrypted recovery. Facility measurements,
+physical devices, an actual external recovery destination and the intended
+pilot deployment each require separate observed results.

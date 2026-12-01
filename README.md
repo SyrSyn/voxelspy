@@ -53,6 +53,7 @@ same-version restore have been exercised; facility-wide production acceptance,
 physical-device qualification and off-host disaster recovery remain open.
 STEP becomes tessellated geometry, and sampled comparisons do not certify fit,
 manufacturing equivalence or tolerance compliance. See [current inventory](INVENTORY.md),
+[pilot qualification](docs/qualification/README.md),
 [method limits](packages/analysis/README.md) and historical
 [release evidence](RELEASE-EVIDENCE.md).
 
