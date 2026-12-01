@@ -1,10 +1,11 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
  * Browser coverage for Clearance & Fit (`/tools/clearance-fit/`): will two
  * independently, deliberately placed parts fit? Fixtures are simple
  * axis-aligned boxes (12 triangles each) so the true minimum distance and
- * interference are hand-computable and exact, independent of tessellation:
+ * interference are hand-computable and exact, for these represented planar surfaces:
  * two boxes translated only along Z have their true closest approach
  * exactly at their corresponding corner vertices, which `checkClearance`
  * samples directly.
@@ -60,6 +61,7 @@ function boxStl(
 const boxOne = boxStl("box-one", [0, 0, 0], [10, 10, 10]);
 // Well clear of box one: a 5mm gap between z=10 and z=15.
 const boxTwoClear = boxStl("box-two", [0, 0, 15], [10, 10, 25]);
+const boxTwoFar = boxStl("box-two-far", [0, 0, 50], [10, 10, 60]);
 // A 0.4mm gap: below the 1mm desired clearance used in the tight scenario.
 const boxTwoTight = boxStl("box-two", [0, 0, 10.4], [10, 10, 20.4]);
 // A genuine 5mm volumetric overlap with box one.
@@ -91,7 +93,7 @@ async function setDesiredClearance(page: Page, millimetres: number) {
 async function runCheck(page: Page) {
   await page.getByRole("button", { name: "Check clearance" }).click();
   await expect(
-    page.getByRole("heading", { level: 3, name: "Fit verdict" }),
+    page.getByRole("heading", { level: 3, name: "Clearance evidence" }),
   ).toBeVisible({ timeout: 20_000 });
 }
 
@@ -207,23 +209,96 @@ test("an explicit placement transform demonstrably changes the verdict", async (
   await expect(page.locator(".clearance-badge")).toContainText("Interfering");
 });
 
-test("an undersampled tessellation adds an explicit caveat to a Clear verdict", async ({
+async function readClearanceEvidence(page: Page) {
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download evidence JSON" }).click();
+  const download = await waiting;
+  expect(download.suggestedFilename()).toBe("voxelspy.clearance-fit.json");
+  const path = await download.path();
+  if (path === null) throw new Error("Clearance evidence download unavailable");
+  return JSON.parse(await readFile(path, "utf8"));
+}
+
+function openTriangleStl(vertices: number[][]) {
+  return `solid triangle
+facet normal 0 0 0
+outer loop
+${vertices.map((vertex) => `vertex ${vertex.join(" ")}`).join("\n")}
+endloop
+endfacet
+endsolid triangle
+`;
+}
+
+test("a sampling miss keeps the measurement and qualifies the clearance in UI and evidence", async ({
   page,
 }) => {
   await page.goto("/tools/clearance-fit/");
-  // Same well-separated boxes as the Clear scenario, but with a desired
-  // clearance (0.01mm) far below the sample-spacing bound these 10mm-edged
-  // triangles carry: the verdict is still Clear (5mm actual gap), but the
-  // engine's own sampling bound cannot back a guarantee at that clearance.
-  await chooseParts(page, boxOne, boxTwoClear);
-  await setDesiredClearance(page, 0.01);
+  // The projections intersect at (14, -0.1), giving an actual 0.25 mm
+  // clearance. All sampled vertices and centroids miss the overlap.
+  await chooseParts(
+    page,
+    openTriangleStl([
+      [0, 0, 0],
+      [20, 0, 0],
+      [0, -1, 0],
+    ]),
+    openTriangleStl([
+      [13, -5, 0.25],
+      [13, 15, 0.25],
+      [33, 15, 0.25],
+    ]),
+  );
+  await setDesiredClearance(page, 0.5);
   await runCheck(page);
 
-  await expect(page.locator(".clearance-badge")).toContainText("Clear");
-  const caveat = page.locator(".clearance-caveat");
-  await expect(caveat).toBeVisible();
-  await expect(caveat).toContainText("not a geometric guarantee");
-  await expect(caveat).toContainText("sample spacing bound");
+  await expect(page.locator(".clearance-badge")).toContainText(
+    "Sampled result: Clear",
+  );
+  await expect(
+    page.getByRole("note", { name: "Clearance from sampling bound" }),
+  ).toContainText("Insufficient evidence for the requested clearance");
+  await expect(page.locator(".clearance-caveat")).toContainText(
+    "sample spacing bound",
+  );
+
+  const report = await readClearanceEvidence(page);
+  expect(report).toMatchObject({
+    schemaVersion: 1,
+    kind: "clearance-fit",
+    evidence: {
+      desiredClearanceMillimetres: 0.5,
+      result: { state: "clear", semantics: "approximate" },
+      clearanceBound: {
+        outcome: "insufficient-evidence",
+        lowerEstimateMillimetres: 0,
+      },
+    },
+  });
+  expect(report.evidence.result.minimumDistanceMillimetres).toBeCloseTo(
+    1.4361406616,
+    8,
+  );
+});
+
+test("a sufficiently large gap shows when the sampling bound supports the request", async ({
+  page,
+}) => {
+  await page.goto("/tools/clearance-fit/");
+  await chooseParts(page, boxOne, boxTwoFar);
+  await setDesiredClearance(page, 1);
+  await runCheck(page);
+  await expect(
+    page.getByRole("note", { name: "Clearance from sampling bound" }),
+  ).toContainText("Sampling bound supports the requested clearance");
+
+  const report = await readClearanceEvidence(page);
+  expect(report.evidence.result.minimumDistanceMillimetres).toBe(40);
+  expect(report.evidence.clearanceBound.outcome).toBe("supported");
+  expect(report.evidence.clearanceBound.lowerEstimateMillimetres).toBeCloseTo(
+    40 - (2 / 3) * Math.hypot(10, 10),
+    8,
+  );
 });
 
 test("with WebGL unavailable, the fit report remains fully usable and the page does not crash", async ({

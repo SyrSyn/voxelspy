@@ -1,3 +1,4 @@
+import { assessClearanceBound } from "@voxelspy/analysis";
 import type { ClearanceOutcome } from "./clearance-worker-client";
 import type { Mat4 } from "@voxelspy/contracts";
 import type { useHostedArtifact } from "./hosted";
@@ -29,7 +30,11 @@ export function downloadClearanceEvidence(
         modelToComparison: second.modelToComparison,
       },
     ],
-    evidence: { desiredClearanceMillimetres, result: outcome.result },
+    evidence: {
+      desiredClearanceMillimetres,
+      result: outcome.result,
+      clearanceBound: assessClearanceBound(outcome.result),
+    },
   };
   const bytes = new TextEncoder().encode(
     JSON.stringify(report, null, 2) + "\n",

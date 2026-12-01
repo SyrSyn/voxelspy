@@ -64,6 +64,14 @@ fail the policy. This surface test has no solid containment or CAD
 tessellation error analysis. An entire solid can be inside another with
 separated surfaces.
 
+The browser's Clearance & Fit report shows the sampled result and the
+sampling-bound assessment side by side. Its version 1 JSON evidence adds
+`evidence.clearanceBound` with the outcome and amount, while retaining the
+sampled measurement, warnings, provenance and placements in the existing
+fields. The lower estimate applies to the represented triangle surfaces.
+If there is insufficient evidence, open the source at a finer tessellation
+or retest with an independent measurement before relying on that clearance.
+
 For a facility pilot, record the source format, units, coordinate system and
 expected reference measurements for each permitted model. Set the allowable
 error with the team responsible for the measurement, then compare against

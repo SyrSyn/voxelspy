@@ -1,6 +1,10 @@
 import { downloadClearanceEvidence } from "./clearance-evidence";
 import { useHostedSource, useHostedArtifact } from "./hosted";
-import type { ClearanceState, ClearanceTightRegion } from "@voxelspy/analysis";
+import {
+  assessClearanceBound,
+  type ClearanceState,
+  type ClearanceTightRegion,
+} from "@voxelspy/analysis";
 import type { Mat4, Vec3 } from "@voxelspy/contracts";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
@@ -541,7 +545,7 @@ function ClearanceReport({
         <header className="inspect-report-header">
           <div>
             <h2>{title}</h2>
-            <p>No fit verdict could be produced for this pair.</p>
+            <p>No clearance result could be produced for this pair.</p>
           </div>
           <button
             className="button button-secondary"
@@ -585,6 +589,7 @@ function ClearanceReport({
   }
 
   const badge = clearanceStatePresentation(result.state);
+  const clearanceBound = assessClearanceBound(result);
   const undersampledWarning = result.warnings.find(
     (warning) => warning.code === "clearance.undersampled",
   );
@@ -614,30 +619,53 @@ function ClearanceReport({
       </header>
 
       <section aria-labelledby="clearance-verdict-title">
-        <h3 id="clearance-verdict-title">Fit verdict</h3>
-        <div className={`watertight-badge clearance-badge ${badge.className}`}>
+        <h3 id="clearance-verdict-title">Clearance evidence</h3>
+        <div
+          className={`watertight-badge clearance-badge ${clearanceBound.outcome === "insufficient-evidence" ? "clearance-tight" : badge.className}`}
+        >
           <i aria-hidden="true" />
           <p>
-            <strong>{badge.label}</strong>
+            <strong>
+              {result.state === "interfering"
+                ? badge.label
+                : `Sampled result: ${badge.label}`}
+            </strong>
             <span>{badge.detail}</span>
           </p>
         </div>
+        {result.state === "clear" && (
+          <div role="note" aria-label="Clearance from sampling bound">
+            <p>
+              <strong>
+                {clearanceBound.outcome === "supported"
+                  ? "Sampling bound supports the requested clearance"
+                  : "Insufficient evidence for the requested clearance"}
+              </strong>
+            </p>
+            {clearanceBound.outcome === "insufficient-evidence" && (
+              <p>
+                The sampled gap meets the request. With the sample spacing
+                accounted for, a smaller gap could still exist between samples.
+              </p>
+            )}
+          </div>
+        )}
         <p className="inspect-semantics-note">
-          Interference evidence (intersecting triangle pairs) is exact,
-          independent of tessellation. The minimum distance, closest points, and
-          tight regions below are sampled at each surface&rsquo;s own triangle
-          vertices and centroids, exactly like the surface-distance comparison
-          method: a smaller true minimum distance can exist between samples.
+          Triangle intersections are checked directly on the tessellated
+          surfaces. Minimum distance, closest points and tight regions use
+          triangle vertices and centroids. The lower estimate subtracts the
+          maximum sample spacing from the sampled gap and stops at zero. It
+          covers only the represented surfaces and leaves solid containment and
+          the original CAD geometry unassessed.
         </p>
         {undersampledWarning && (
           <div className="clearance-caveat" role="note">
-            <strong>
-              Sampling caveat
-              {result.state === "clear"
-                ? ": this “Clear” verdict is not a geometric guarantee at this tessellation"
-                : ""}
-            </strong>
-            <p>{undersampledWarning.message}</p>
+            <strong>Sampling resolution</strong>
+            <p>
+              The maximum sample spacing bound exceeds the requested clearance.
+              Compare the lower estimate with the requested gap before relying
+              on the sampled result.
+            </p>
           </div>
         )}
       </section>
@@ -653,8 +681,18 @@ function ClearanceReport({
             <span role="columnheader">Value</span>
           </div>
           <div role="row">
-            <strong role="rowheader">Minimum distance</strong>
+            <strong role="rowheader">Sampled minimum distance</strong>
             <span>{conciseNumber(result.minimumDistanceMillimetres)} mm</span>
+          </div>
+          <div role="row">
+            <strong role="rowheader">
+              Lower estimate after sample spacing
+            </strong>
+            <span>
+              {clearanceBound.lowerEstimateMillimetres === null
+                ? "Unavailable"
+                : `${conciseNumber(clearanceBound.lowerEstimateMillimetres)} mm`}
+            </span>
           </div>
           <div role="row">
             <strong role="rowheader">Desired clearance</strong>

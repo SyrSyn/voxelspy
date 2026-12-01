@@ -78,6 +78,7 @@ export type {
   TopologyDegenerateTriangle,
   TopologyEdgeSegment,
 } from "./summary.js";
+export { assessClearanceBound } from "./clearance-bound.js";
 export {
   CLEARANCE_METHOD_ID,
   CLEARANCE_METHOD_VERSION,
