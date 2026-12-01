@@ -150,18 +150,13 @@ for (const route of routes) {
 // route documents must revalidate so a deployment is visible immediately.
 assert.match(
   headers,
-  /^\/assets\/\*$/m,
-  "_headers must declare a caching rule for hashed assets",
+  /^\/assets\/\*\n\s+! Cache-Control\n\s+Cache-Control: public, max-age=31536000, immutable$/m,
+  "hashed assets must replace the default cache policy with immutable caching",
 );
 assert.match(
   headers,
-  /Cache-Control: public, max-age=31536000, immutable/,
-  "hashed assets must be immutably cacheable",
-);
-assert.match(
-  headers,
-  /Cache-Control: no-cache/,
-  "route documents must revalidate before reuse",
+  /^\/\*\n(?:[ \t]+[^\n]+\n)*?[ \t]+Cache-Control: public, no-cache, no-transform$/m,
+  "route documents must revalidate before reuse and forbid edge rewriting",
 );
 assert.match(
   headers,
