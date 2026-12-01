@@ -22,6 +22,18 @@ models and comparison data are never part of this operation. The source
 archives remain available alongside the runtime; do not remove them from a
 redistributed build. No runtime source download occurs while comparing models.
 
+The build ships the OCCT source archive in two parts to fit hosting
+asset limits. Download [part 01](sources/occt-7.6.1-d2abb6d8.tar.gz.part-01)
+and [part 02](sources/occt-7.6.1-d2abb6d8.tar.gz.part-02), then join them in
+order. The resulting archive has the SHA-256 listed in `manifest.json`.
+The [wrapper source archive](sources/occt-import-js-c2148e54.tar.gz) comes
+as a single file.
+
+```sh
+cat occt-7.6.1-d2abb6d8.tar.gz.part-01 occt-7.6.1-d2abb6d8.tar.gz.part-02 > occt-7.6.1-d2abb6d8.tar.gz
+sha256sum occt-7.6.1-d2abb6d8.tar.gz
+```
+
 The STEP worker has a dedicated response CSP permitting only its same-origin
 runtime and the dynamic function construction required by this Emscripten
 build. The page policy retains its prohibition on dynamic evaluation. A host

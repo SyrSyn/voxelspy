@@ -20,6 +20,7 @@ interface Manifest {
 }
 
 const WASM_DIGEST_PLACEHOLDER = "__VOXELSPY_STEP_WASM_SHA256__";
+const SOURCE_PART_BYTES = 24 * 1024 * 1024;
 async function readManifest(): Promise<Manifest> {
   return JSON.parse(
     await readFile(path.join(metadata, "manifest.json"), "utf8"),
@@ -78,7 +79,18 @@ async function prepare(output: string) {
         throw new Error(`STEP source digest mismatch: ${source.file}`);
       await writeFile(location, bytes);
     }
-    await writeFile(path.join(output, "step/sources", source.file), bytes);
+    const destination = path.join(output, "step/sources", source.file);
+    if (bytes.length > SOURCE_PART_BYTES) {
+      for (let offset = 0; offset < bytes.length; offset += SOURCE_PART_BYTES) {
+        const part = String(offset / SOURCE_PART_BYTES + 1).padStart(2, "0");
+        await writeFile(
+          `${destination}.part-${part}`,
+          bytes.subarray(offset, offset + SOURCE_PART_BYTES),
+        );
+      }
+    } else {
+      await writeFile(destination, bytes);
+    }
   }
   for (const name of [
     "README.md",

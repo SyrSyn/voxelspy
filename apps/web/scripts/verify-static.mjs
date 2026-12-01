@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,13 +9,21 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // is verified even as routes are added. The prerenderer derives its own list
 // from the application's declared routes, so a declared page that failed to
 // render never reaches this step.
-const routes = (
+const files = (
   await readdir(path.join(root, "dist"), {
     recursive: true,
     withFileTypes: true,
   })
-)
-  .filter((entry) => entry.isFile() && entry.name === "index.html")
+).filter((entry) => entry.isFile());
+for (const entry of files) {
+  const file = path.join(entry.parentPath, entry.name);
+  assert.ok(
+    (await stat(file)).size <= 25 * 1024 * 1024,
+    `${file} exceeds the Pages asset size limit`,
+  );
+}
+const routes = files
+  .filter((entry) => entry.name === "index.html")
   .map((entry) =>
     path
       .relative(
@@ -193,10 +201,36 @@ for (const name of [
   "license.occt-import-js.txt",
   "license.occt.txt",
   "OCCT_LGPL_EXCEPTION.txt",
-  "sources/occt-import-js-c2148e54.tar.gz",
-  "sources/occt-7.6.1-d2abb6d8.tar.gz",
 ])
   assert.ok(
     (await readFile(path.join(root, "dist/step", name))).byteLength > 0,
     `STEP distribution lacks ${name}`,
   );
+
+const step = path.join(root, "dist/step");
+const manifest = JSON.parse(
+  await readFile(path.join(step, "manifest.json"), "utf8"),
+);
+const sourceDirectory = path.join(step, "sources");
+const sourceFiles = await readdir(sourceDirectory);
+for (const source of manifest.sources) {
+  const parts = sourceFiles
+    .filter((file) => file.startsWith(`${source.file}.part-`))
+    .sort();
+  const files = parts.length === 0 ? [source.file] : parts;
+  const digest = createHash("sha256");
+  for (const [index, file] of files.entries()) {
+    if (parts.length > 0) {
+      assert.equal(
+        file,
+        `${source.file}.part-${String(index + 1).padStart(2, "0")}`,
+      );
+    }
+    digest.update(await readFile(path.join(sourceDirectory, file)));
+  }
+  assert.equal(
+    digest.digest("hex"),
+    source.sha256,
+    `STEP source digest mismatch: ${source.file}`,
+  );
+}

@@ -32,13 +32,19 @@ caching rules are missing.
 
 ## Host configuration
 
-| Setting          | Value                                               |
-| ---------------- | --------------------------------------------------- |
-| Build command    | `pnpm exec turbo run build --filter=@voxelspy/web`  |
-| Output directory | `apps/web/dist`                                     |
-| Node version     | 24 or newer                                         |
-| Install command  | `corepack enable && pnpm install --frozen-lockfile` |
-| Framework preset | None                                                |
+| Setting          | Value                                              |
+| ---------------- | -------------------------------------------------- |
+| Build command    | `pnpm exec turbo run build --filter=@voxelspy/web` |
+| Output directory | `apps/web/dist`                                    |
+| Node version     | Repository `.node-version` (24.21.0)               |
+| Install command  | `pnpm install --frozen-lockfile`                   |
+| Framework preset | None                                               |
+
+For Cloudflare Pages, use the repository root as the build root so Pages can
+read `.node-version`, the workspace lockfile, and Turbo's dependency graph. Set
+`PNPM_VERSION=10.33.2` in the build environment to match `package.json`. If the
+project already sets `NODE_VERSION`, update it to match `.node-version` or
+remove the override so Pages can read the file.
 
 Requirements the host must satisfy:
 
