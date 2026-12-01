@@ -28,7 +28,7 @@ import { printSampleSpacing, printWarnings } from "../uncertainty-text.js";
 
 export const CLEARANCE_HELP = `Usage: voxelspy clearance <first> <second> --clearance <mm> [options]
 
-Checks fit between two independently placed parts: collision regions, the
+Checks surfaces of two independently placed parts: collision regions, the
 sampled minimum surface-to-surface distance, regions below the desired
 clearance, and EXACT intersecting-triangle-pair interference evidence.
 Both parts default to identity. Explicit rigid placement is available;
@@ -53,11 +53,12 @@ Resource options:
   --max-input-bytes <n>
   --max-triangles <n>
 
-Policy (unlike compare/inspect, clearance always gates on fit -- that is this
-command's entire purpose, not an opt-in extra):
+Policy (clearance always evaluates a surface-distance policy):
   by default, a completed check exits 0 only when state is "clear"; "tight"
   or "interfering" exit 1.
   --allow-tight                only "interfering" exits 1; "tight" now passes
+  --require-clearance-bound    require sampled distance minus spacing to exceed the threshold
+                                (incompatible with --allow-tight)
   --fail-on-indeterminate      treat an indeterminate outcome as a policy failure
                                 (default: indeterminate exits 2, not 0 or 1)
 
@@ -94,6 +95,7 @@ export async function clearanceCommand(
       "max-input-bytes": { type: "string" },
       "max-triangles": { type: "string" },
       "allow-tight": { type: "boolean", default: false },
+      "require-clearance-bound": { type: "boolean", default: false },
       "fail-on-indeterminate": { type: "boolean", default: false },
       json: { type: "boolean", default: false },
       sarif: { type: "string" },
@@ -143,6 +145,12 @@ export async function clearanceCommand(
     values["max-triangles"],
   );
   const allowTight = values["allow-tight"] === true;
+  const requireClearanceBound = values["require-clearance-bound"] === true;
+  if (allowTight && requireClearanceBound) {
+    throw new CliUsageError(
+      "--require-clearance-bound cannot be used with --allow-tight.",
+    );
+  }
   const failOnIndeterminate = values["fail-on-indeterminate"] === true;
   const sarifPath = values.sarif;
   const markdownPath = values.markdown;
@@ -212,6 +220,9 @@ export async function clearanceCommand(
     );
   }
 
+  const boundPolicy = requireClearanceBound
+    ? assessClearanceBound(result)
+    : undefined;
   if (values.json) {
     io.stdout(
       JSON.stringify(
@@ -230,6 +241,7 @@ export async function clearanceCommand(
             provenance: secondImport.result.model.provenance,
           },
           result,
+          ...(boundPolicy === undefined ? {} : { boundPolicy }),
         },
         null,
         2,
@@ -314,6 +326,11 @@ export async function clearanceCommand(
     },
   ];
   const evaluation = evaluatePolicy(checks);
+  const marginIndeterminate = boundPolicy?.outcome === "insufficient-evidence";
+  const boundDetail =
+    boundPolicy === undefined
+      ? undefined
+      : `Sampling-bound policy: ${boundPolicy.outcome}. Computed lower estimate ${boundPolicy.lowerEstimateMillimetres ?? "unavailable"} mm, threshold ${desiredClearance} mm. This policy covers tessellated surface distance only.`;
 
   if (sarifPath !== undefined || markdownPath !== undefined) {
     const artifactUris = [firstImport.sourceName, secondImport.sourceName];
@@ -331,6 +348,14 @@ export async function clearanceCommand(
           interferingTrianglePairs: result.interference.detectedPairCount,
           tightRegionsDetected: result.tightRegions.detectedRegionCount,
         },
+      });
+    }
+    if (marginIndeterminate && boundDetail !== undefined) {
+      findings.push({
+        ruleId: "indeterminate-analysis",
+        message: boundDetail,
+        artifactUris,
+        properties: { boundPolicy },
       });
     }
     const spacing =
@@ -368,6 +393,7 @@ export async function clearanceCommand(
             desiredClearanceMillimetres: result.desiredClearanceMillimetres,
             semantics: result.semantics,
             uncertainty: result.uncertainty,
+            ...(boundPolicy === undefined ? {} : { boundPolicy }),
           },
         }),
       );
@@ -387,11 +413,16 @@ export async function clearanceCommand(
           "UNDERSAMPLED: the sample spacing bound exceeds the requested clearance -- a feature confined to a single coarse triangle's interior could have been missed entirely.",
         );
       }
+      if (boundDetail !== undefined) caveats.push(boundDetail);
       writeMarkdownFile(
         markdownPath,
         buildMarkdownSummary({
           command: "clearance",
-          verdict: evaluation.passed ? "policy passed" : "policy failed",
+          verdict: marginIndeterminate
+            ? "indeterminate"
+            : evaluation.passed
+              ? "policy passed"
+              : "policy failed",
           headline: `Checked clearance between \`${firstImport.sourceName}\` (first) and \`${secondImport.sourceName}\` (second).`,
           metrics: [
             { label: "State", value: result.state },
@@ -438,10 +469,50 @@ export async function clearanceCommand(
         `  [${check.passed ? "PASS" : "FAIL"}] ${check.description} -- ${check.detail}`,
       );
     }
+    if (boundDetail !== undefined) io.stdout(boundDetail);
     io.stdout(
-      evaluation.passed ? "Policy result: PASSED" : "Policy result: FAILED",
+      marginIndeterminate
+        ? "Policy result: INDETERMINATE"
+        : evaluation.passed
+          ? "Policy result: PASSED"
+          : "Policy result: FAILED",
     );
   }
 
+  if (marginIndeterminate) {
+    return failOnIndeterminate ? EXIT_POLICY_FAILED : EXIT_INDETERMINATE;
+  }
   return evaluation.passed ? EXIT_OK : EXIT_POLICY_FAILED;
+}
+
+function assessClearanceBound(result: ClearanceCheckResult) {
+  if (result.state === "indeterminate") {
+    return {
+      outcome: "engine-indeterminate",
+      lowerEstimateMillimetres: null,
+    } as const;
+  }
+  // Distance to the opposite surface is 1-Lipschitz. A sample within the
+  // spacing bound of a minimizing point can overstate its distance by at
+  // most that spacing, for the represented triangle meshes in exact
+  // arithmetic. The engine values themselves are computed in floating point.
+  const spacing = result.uncertainty.parameters["maxSampleSpacingMillimetres"];
+  const lowerEstimateMillimetres =
+    typeof spacing === "number" &&
+    Number.isFinite(spacing) &&
+    spacing >= 0 &&
+    Number.isFinite(result.minimumDistanceMillimetres) &&
+    result.minimumDistanceMillimetres >= 0
+      ? Math.max(0, result.minimumDistanceMillimetres - spacing)
+      : null;
+  if (result.state !== "clear") {
+    return { outcome: "violation-observed", lowerEstimateMillimetres } as const;
+  }
+  const supportsClearance =
+    lowerEstimateMillimetres !== null &&
+    lowerEstimateMillimetres > result.desiredClearanceMillimetres;
+  return {
+    outcome: supportsClearance ? "supported" : "insufficient-evidence",
+    lowerEstimateMillimetres,
+  } as const;
 }

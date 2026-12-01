@@ -137,6 +137,25 @@ when `state === "clear"`; `"tight"` or `"interfering"` exit `1`.
 `--fail-on-indeterminate` promotes an indeterminate outcome from exit `2` to
 exit `1` (default: `2`).
 
+For a conservative surface-distance gate, opt in with
+`--require-clearance-bound`. The CLI subtracts the reported maximum sample
+spacing from the sampled minimum distance and clamps the result to zero.
+For a completed result with no observed violation, it requires that computed
+lower estimate to **exceed** the desired clearance. If the estimate is
+unavailable or too small, the process exits `2` for insufficient evidence,
+or `1` with `--fail-on-indeterminate`. Tight samples and detected triangle
+intersections still fail with exit `1`. This flag conflicts with
+`--allow-tight` and leaves the engine's result unchanged.
+
+The reasoning applies to the represented triangle meshes in exact arithmetic.
+Distance to the opposite surface can increase by at most the distance moved
+to a sample. The returned estimate uses floating-point inputs and provides
+no CAD error bound or solid-containment check. JSON includes a `boundPolicy`
+field when this flag is used. Text, Markdown and SARIF also report an
+insufficient-evidence outcome. See the [synthetic geometry qualification
+guide](../../docs/qualification/geometry.md) for the oracle and a reproduced
+sampling miss.
+
 Both parts default to identity in the shared comparison frame.
 `--first-transform` and `--second-transform` accept 16 comma-separated
 column-major matrix entries, validated as proper rigid transforms (rotation
@@ -218,12 +237,12 @@ order (a usage problem is caught before any engine runs; an indeterminate
 result is reported before policy evaluation, since a policy cannot be
 honestly evaluated against a result the engine did not produce):
 
-| Code | Name                        | Meaning                                                                                                                                                                                                                                                                                                    |
-| ---- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | policy passed               | The engine produced a complete result and every policy option the caller specified was satisfied. A run with no policy options specified always exits `0` when the engine completes -- there was nothing to gate on.                                                                                       |
-| `1`  | policy failed               | The engine produced a complete result and at least one specified policy option was violated. Also used for an indeterminate outcome when `--fail-on-indeterminate` was passed.                                                                                                                             |
-| `2`  | indeterminate / fail-closed | The engine could not produce a decidable result: `state: "indeterminate"` from `analyzeModelPair`/`checkClearance`, an `InspectionResourceLimitError`, a `WorkBudgetExceeded`, or an import rejected with `code: "resource-limit"`. Nothing was proven either way -- never conflated with `0`.             |
-| `3`  | usage or input error        | The command line, an option value, or the input file was invalid before geometry analysis could meaningfully run: missing/unreadable files, an unrecognized extension, a bad option value, or an import rejected with `code: "invalid-input" \| "unsupported-input" \| "unsafe-archive" \| "needs-input"`. |
+| Code | Name                        | Meaning                                                                                                                                                                                                                                                                                                                                                        |
+| ---- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | policy passed               | The engine produced a complete result and every policy option the caller specified was satisfied. A run with no policy options specified always exits `0` when the engine completes -- there was nothing to gate on.                                                                                                                                           |
+| `1`  | policy failed               | The engine produced a complete result and at least one specified policy option was violated. Also used for an indeterminate outcome when `--fail-on-indeterminate` was passed.                                                                                                                                                                                 |
+| `2`  | indeterminate / fail-closed | The engine could not produce a decidable result: `state: "indeterminate"` from `analyzeModelPair`/`checkClearance`, an `InspectionResourceLimitError`, a `WorkBudgetExceeded`, an import rejected with `code: "resource-limit"`, or insufficient sampled evidence with `--require-clearance-bound`. Nothing was proven either way -- never conflated with `0`. |
+| `3`  | usage or input error        | The command line, an option value, or the input file was invalid before geometry analysis could meaningfully run: missing/unreadable files, an unrecognized extension, a bad option value, or an import rejected with `code: "invalid-input" \| "unsupported-input" \| "unsafe-archive" \| "needs-input"`.                                                     |
 
 The full rationale (including why import's `resource-limit` code lands in
 bucket `2` rather than `3`, and why `resource-limit` is distinguished from

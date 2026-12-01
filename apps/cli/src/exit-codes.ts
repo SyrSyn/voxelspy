@@ -22,7 +22,8 @@
  *   result and no policy was overridden to treat that as failure --
  *   `state: "indeterminate"` from `analyzeModelPair`/`checkClearance`, an
  *   engine resource-limit ceiling (`InspectionResourceLimitError`,
- *   `WorkBudgetExceeded`), or an import rejected under `code: "resource-limit"`.
+ *   `WorkBudgetExceeded`), an import rejected under `code: "resource-limit"`,
+ *   or insufficient sampled evidence under `--require-clearance-bound`.
  *   This is fail-closed, not a pass: nothing was proven, so nothing should
  *   read as a proof either way. Never conflated with `EXIT_OK`.
  * - `EXIT_USAGE_ERROR` (3): the command line, an option value, or an input

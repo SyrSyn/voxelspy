@@ -35,6 +35,8 @@ jobs:
         run: pnpm audit
       - name: Format, lint, typecheck, test, build
         run: pnpm check
+      - name: Qualify built CLI against analytic geometry fixtures
+        run: node docs/qualification/geometry.mjs
 
   browser:
     name: Browser end-to-end tests

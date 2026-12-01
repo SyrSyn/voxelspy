@@ -169,10 +169,12 @@ const SARIF_RULE_CATALOGUE: readonly SarifRuleDefinition[] = [
   {
     id: "indeterminate-analysis",
     name: "IndeterminateAnalysis",
-    shortDescription: "The engine could not produce a decidable result.",
+    shortDescription:
+      "The analysis or the configured evidence policy was indeterminate.",
     fullDescription:
       'The analysis/clearance/inspection engine hit `state: "indeterminate"`, ' +
-      "an execution-budget ceiling, or a resource-limit refusal. Nothing " +
+      "an execution-budget ceiling, a resource-limit refusal, or insufficient " +
+      "sampled clearance evidence under --require-clearance-bound. Nothing " +
       "about the geometry was proven true or false -- this is fail-closed, " +
       "reported as `error` regardless of whether --fail-on-indeterminate was " +
       "passed (that flag only changes the process exit code, never whether " +
