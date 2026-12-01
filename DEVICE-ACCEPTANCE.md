@@ -5,6 +5,24 @@ Use synthetic or redistribution-cleared models. Run against the same qualified
 build and record its revision, browser version, device, operating system and
 whether hardware graphics acceleration is enabled.
 
+## Prepare the small fixtures
+
+From the repository root with Node.js 24, generate a new directory and copy it
+to each test device. The files are original synthetic examples under the
+[repository license](LICENSE). The command refuses an existing destination.
+
+```sh
+node docs/qualification/device-fixtures.mjs device-fixtures
+```
+
+Use `cube-10mm.stl` as the baseline. The candidate `cube-revision.stl` is
+3 mm taller. `cube-gap-5mm.stl` is already positioned with a 5 mm gap from the
+baseline. Read STL as millimetres and right-handed Z-up.
+`cuboid-embedded-inch.stp` declares inches. Select Z-up and check its 254 × 508 ×
+762 mm bounds. Other files cover crossing and degenerate triangles. Verify the
+downloaded bytes against the generated `SHA256SUMS` before comparing results
+across devices.
+
 ## Suggested coverage
 
 | Device                             | Useful coverage                                                                                                |
@@ -35,7 +53,8 @@ meaningfully different browser, GPU or memory budget.
    with 40 mm perimeter and 100 mm² area. Retain the evidence JSON.
 5. In Clearance & Fit, compare the cube with the supplied separated cube:
    expect a 5 mm gap. Change the requested clearance from 4 mm to 6 mm and
-   confirm the reported condition changes from Clear to Tight.
+   confirm the sampled condition changes from clear to tight. Record whether the
+   spacing bound supports the requested clearance separately.
 6. In Printability, use a 9 × 9 × 9 mm build volume for the 10 mm cube and
    confirm that it does not fit. Check that thickness and overhang results keep
    their sampling qualifications visible and can be downloaded.
@@ -65,3 +84,11 @@ Record failures with the smallest fixture and reproduction steps. Record elapsed
 interaction times where useful, but do not infer a universal performance promise
 from one device. Physical tests remain pending until an operator records actual
 results; no physical-device pass is claimed by this checklist.
+
+Use a fresh row for each journey. Record `pass`, `fail`, or `not run`, the
+observed result, and a reference to any private evidence. A skipped or
+indeterminate step needs its reason recorded.
+
+| Build | Device and OS | Browser/version | Graphics | Journey | Expected | Observed | Result | Evidence |
+| ----- | ------------- | --------------- | -------- | ------- | -------- | -------- | ------ | -------- |
+|       |               |                 |          |         |          |          |        |          |
