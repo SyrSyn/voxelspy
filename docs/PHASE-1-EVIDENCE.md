@@ -2,22 +2,9 @@
 
 Status: reviewed research evidence. This record selects inputs for contract design; it does not freeze a public API, promote spike code into production, or establish release support claims.
 
-## Reproduce the reviewed lanes
+## Source of this evidence
 
-Each lane has its own lockfile and stays outside the production workspace. Install and run it with workspace discovery disabled as documented in that lane.
-
-```sh
-pnpm --dir spikes/phase-1/geometry-formats check
-pnpm --dir spikes/phase-1/worker-performance check
-pnpm --dir spikes/phase-1/reports-sessions check
-pnpm --dir spikes/phase-1/three-view-workbench check
-pnpm --dir spikes/phase-1/three-view-workbench test:e2e
-pnpm --dir spikes/phase-1/site-docs check
-pnpm --dir spikes/phase-1/site-docs --ignore-workspace audit
-pnpm --dir spikes/phase-1/site-docs test:browser
-```
-
-The lane READMEs document prerequisite installation, generated-artifact checks, optional benchmarks, and evidence-specific limits. Browser runs require the matching Playwright browser binary.
+The five prototype lanes behind this record (geometry formats, worker performance, reports and sessions, three-view workbench, and site and docs) have been removed from the working tree. Their code, lockfiles, READMEs, and per-lane results remain in Git history under `spikes/phase-1/`, last present in commit [`3842f4e`](https://github.com/SyrSyn/voxelspy/tree/3842f4e9f2237f6f61d4d5cc07920cc8ca388632/spikes/phase-1). Their dependencies are no longer maintained.
 
 ## Accepted inputs for contract design
 

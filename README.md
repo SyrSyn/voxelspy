@@ -84,7 +84,6 @@ The workspace layout is:
 ```text
 apps/       User-facing applications
 packages/   Reusable runtime and UI packages
-spikes/     Time-bounded technical evidence
 ```
 
 ## Development
