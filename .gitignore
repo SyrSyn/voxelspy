@@ -38,3 +38,5 @@ test-results-embed/
 # Optional local Compose overrides and state
 compose.override.yaml
 data/
+.state/
+*.bak-*
