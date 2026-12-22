@@ -31,7 +31,7 @@ Successful imports contain full-span `Float64Array` position buffers, full-span 
 
 ## glTF 2.0 / GLB inputs (static mesh geometry only)
 
-`importModel` also accepts `.gltf` (plain JSON, with every buffer embedded as a base64 `data:` URI) and `.glb` (the binary container: a 12-byte header, one JSON chunk, and an optional second chunk holding buffer 0's bytes). Only static mesh geometry is in scope -- see `spikes/phase-1/EVIDENCE.md` for the accepted boundary this importer implements.
+`importModel` also accepts `.gltf` (plain JSON, with every buffer embedded as a base64 `data:` URI) and `.glb` (the binary container: a 12-byte header, one JSON chunk, and an optional second chunk holding buffer 0's bytes). Only static mesh geometry is in scope -- see `docs/PHASE-1-EVIDENCE.md` for the accepted boundary this importer implements.
 
 **Supported.** `POSITION` accessors (`FLOAT` `VEC3` only); `mode: 4` (`TRIANGLES`) primitives, indexed (`UNSIGNED_BYTE`/`UNSIGNED_SHORT`/`UNSIGNED_INT`) or non-indexed (vertices are read as sequential triangles); multiple primitives per mesh and multiple meshes; and a full node hierarchy with either a `matrix` or `translation`/`rotation`/`scale` transform per node.
 

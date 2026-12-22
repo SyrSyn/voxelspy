@@ -7,5 +7,4 @@ dist/
 node_modules/
 playwright-report/
 pnpm-lock.yaml
-spikes/
 test-results/
